@@ -1,0 +1,156 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  phone     String?  @unique
+  name      String?
+  role      Role     @default(ARTISAN)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  artisanProfile Artisan?
+  sentMessages   Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+  orders         Order[]
+}
+
+model Artisan {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Profile Information
+  bio         String?
+  story       String?
+  location    String?
+  language    String   @default("en")
+  avatar      String?
+  coverImage  String?
+  
+  // Business Information
+  businessName String?
+  craftType    String?
+  experience   Int?     // Years of experience
+  
+  // Social Links
+  website     String?
+  instagram   String?
+  facebook    String?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products Product[]
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  artisanId   String
+  artisan     Artisan  @relation(fields: [artisanId], references: [id], onDelete: Cascade)
+  
+  name        String
+  description String?
+  price       Float
+  currency    String   @default("INR")
+  
+  // Images
+  mainImage   String?
+  images      String?  // JSON array of image URLs
+  
+  // AI-generated content
+  aiDescription String?
+  aiStory      String?
+  aiImages     String?  // JSON array of AI-generated image URLs
+  
+  // Product details
+  category    String?
+  tags        String?  // JSON array of tags
+  inStock     Boolean  @default(true)
+  stockCount  Int?
+  
+  // Shipping
+  weight      Float?   // in kg
+  dimensions  String?  // JSON string {length, width, height}
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  orderItems OrderItem[]
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  senderId  String
+  receiverId String
+  sender    User     @relation("SentMessages", fields: [senderId], references: [id])
+  receiver  User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  
+  content   String
+  translatedContent String?
+  originalLanguage String @default("en")
+  targetLanguage  String?
+  
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Order {
+  id        String   @id @default(cuid())
+  buyerId   String
+  buyer     User     @relation(fields: [buyerId], references: [id])
+  
+  status    OrderStatus @default(PENDING)
+  total     Float
+  currency  String   @default("INR")
+  
+  // Shipping
+  shippingAddress String // JSON string
+  shippingCost    Float?
+  estimatedDelivery DateTime?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orderItems OrderItem[]
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  
+  quantity  Int
+  price     Float    // Price at time of purchase
+  
+  createdAt DateTime @default(now())
+}
+
+enum Role {
+  ARTISAN
+  BUYER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
